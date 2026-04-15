@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bé Tập Đếm Tài Ba</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial Rounded MT Bold', Arial, sans-serif;
+            background: #e0f7fa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            text-align: center;
+        }
+
+        #game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            position: relative;
+            z-index: 10;
+        }
+
+        h1 { color: #ff5722; font-size: 2.5rem; }
+        
+        #question {
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            color: #2e7d32;
+        }
+
+        #objects-area {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            min-height: 150px;
+            margin-bottom: 30px;
+        }
+
+        .object {
+            font-size: 3rem;
+            animation: bounce 2s infinite;
+        }
+
+        .options-area {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+
+        .btn-answer {
+            background: #ffeb3b;
+            border: 4px solid #fbc02d;
+            border-radius: 15px;
+            font-size: 2rem;
+            padding: 15px 30px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .btn-answer:hover {
+            transform: scale(1.1);
+            background: #fff176;
+        }
+
+        /* Pháo hoa Canvas */
+        #fireworks {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <h1>🍓 BÉ TẬP ĐẾM 🍓</h1>
+        <div id="question">Bé hãy đếm xem có bao nhiêu vật phẩm dưới đây?</div>
+        
+        <div id="objects-area"></div>
+
+        <div class="options-area" id="options">
+            </div>
+    </div>
+
+    <canvas id="fireworks"></canvas>
+
+    <script>
+        // Cấu hình game
+        const emojis = ['🍎', '🍓', '🧸', '🐝', '🍦', '🎈'];
+        let score = 0;
+        let currentCount = 0;
+
+        const objectsArea = document.getElementById('objects-area');
+        const optionsArea = document.getElementById('options');
+        const canvas = document.getElementById('fireworks');
+        const ctx = canvas.getContext('2d');
+
+        // Khởi tạo kích thước canvas
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // Giả lập âm thanh (Do không có file mp3, ta dùng Web Audio API)
+        function playClapSound() {
+            const context = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = context.createOscillator();
+            const gain = context.createGain();
+            oscillator.type = 'square';
+            oscillator.frequency.setValueAtTime(150, context.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.5);
+            oscillator.connect(gain);
+            gain.connect(context.destination);
+            oscillator.start();
+            oscillator.stop(context.currentTime + 0.5);
+        }
+
+        function initLevel() {
+            objectsArea.innerHTML = '';
+            optionsArea.innerHTML = '';
+            
+            // Random số lượng từ 1 đến 10
+            currentCount = Math.floor(Math.random() * 9) + 1;
+            const currentEmoji = emojis[Math.floor(Math.random() * emojis.length)];
+
+            // Hiển thị vật thể
+            for (let i = 0; i < currentCount; i++) {
+                const span = document.createElement('span');
+                span.className = 'object';
+                span.innerText = currentEmoji;
+                objectsArea.appendChild(span);
+            }
+
+            // Tạo các phương án (bao gồm 1 đáp án đúng và 2 sai)
+            let answers = [currentCount];
+            while(answers.length < 3) {
+                let wrong = Math.floor(Math.random() * 10) + 1;
+                if(!answers.includes(wrong)) answers.push(wrong);
+            }
+            answers.sort(() => Math.random() - 0.5);
+
+            answers.forEach(num => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-answer';
+                btn.innerText = num;
+                btn.onclick = () => checkAnswer(num);
+                optionsArea.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected) {
+            if (selected === currentCount) {
+                playClapSound();
+                score++;
+                if (score >= 5) {
+                    startFireworks();
+                    setTimeout(() => {
+                        alert("Chúc mừng bé đã chiến thắng! 🎉");
+                        score = 0;
+                        initLevel();
+                    }, 2000);
+                } else {
+                    alert("Đúng rồi! Giỏi quá! 👏");
+                    initLevel();
+                }
+            } else {
+                alert("Bé đếm lại một chút nhé! 😊");
+            }
+        }
+
+        // Logic Pháo hoa đơn giản
+        let particles = [];
+        function startFireworks() {
+            for (let i = 0; i < 100; i++) {
+                particles.push({
+                    x: canvas.width / 2,
+                    y: canvas.height / 2,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    size: Math.random() * 5 + 2,
+                    color: `hsl(${Math.random() * 360}, 100%, 50%)`
+                });
+            }
+            animateFireworks();
+        }
+
+        function animateFireworks() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p, i) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.1; // trọng lực
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                if (p.y > canvas.height) particles.splice(i, 1);
+            });
+            if (particles.length > 0) requestAnimationFrame(animateFireworks);
+        }
+
+        // Bắt đầu game
+        initLevel();
+    </script>
+</body>
+</html>
